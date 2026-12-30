@@ -23,11 +23,10 @@ from .canvas import (
 from .land import mirrored, mountain, pine, tree_line
 from .scene import ClockSpot, Loop, Scene
 from .sky import (
-    Falling,
+    HAZE,
+    Air,
     Weather,
-    clouds,
     fog,
-    lightning,
     ripples,
     tone,
     tone_colour,
@@ -81,25 +80,7 @@ def draw(weather: Weather) -> Loop:
     white = lit("#EDE3EE") if snowing else None
     tree_line(mid, mid_mask, 80, SHORE, lit("#332C46"), white)
 
-    shades = {
-        Weather.CLOUDS: ramp("#6F5F7F", "#927C95", "#C9A9AE"),
-        Weather.RAIN: ramp("#3E3D55", "#4C4A64", "#63607A"),
-        Weather.STORM: ramp("#292A3F", "#34344B", "#4A495F"),
-        Weather.SNOW: ramp("#746F8A", "#8B859E", "#ABA4B8"),
-    }
-    haze = {
-        Weather.CLOUDS: rgb("#A58FA6"),
-        Weather.FOG: rgb("#B5A6B6"),
-        Weather.RAIN: rgb("#62607A"),
-        Weather.SNOW: rgb("#A9A3B8"),
-        Weather.STORM: rgb("#46465E"),
-    }
-    falling = Falling(weather) if weather.wet or snowing else None
-    drops = {
-        Weather.RAIN: ramp("#5E607E", "#7C80A0", "#A6ACC8"),
-        Weather.STORM: ramp("#4F5170", "#6C7092", "#989EBC"),
-        Weather.SNOW: ramp("#B9B2C8", "#DAD4E2", "#FBF6F4"),
-    }.get(weather, [])
+    air = Air(weather, n)
 
     noise = random.Random(11)
     depth = H - SHORE - 1
@@ -113,27 +94,19 @@ def draw(weather: Weather) -> Loop:
     frames = []
     for t in range(n):
         p = t / n
-        flash = weather is Weather.STORM and t in (30, 31, 34)
         image = sky.copy()
         if weather in (Weather.CLEAR, Weather.CLOUDS):
             _stars(image, p, 1 if clear else 2)
         if clear and 20 <= t < 26:
             _shooting_star(image, t - 20)
-        if weather in shades:
-            deck = "few" if weather is Weather.CLOUDS else "deck"
-            clouds(image, p, YY < SHORE, shades[weather], deck)
-        if flash:
-            image[:SHORE] = np.clip(image[:SHORE].astype(int) + 46, 0, 255)
-            lightning(image, 128, 24, 66, rgb("#F4EEFA"), 5)
+        air.behind(image, t, p, SHORE, 128)
         image[far_mask] = far[far_mask]
-        if weather in haze:
-            strength = 1.3 if weather is Weather.FOG else 0.6
-            fog(image, p, 50, 82, haze[weather], strength)
+        air.between(image, p, 50, 82, 0.6, 1.3)
         image[mid_mask] = mid[mid_mask]
         if weather is Weather.FOG:
-            fog(image, -p, 62, 90, haze[weather], 0.95)
-        elif weather in haze:
-            fog(image, -p, 74, 88, haze[weather], 0.5)
+            fog(image, -p, 62, 90, HAZE[weather], 0.95)
+        else:
+            air.between(image, -p, 74, 88, 0.5, 0)
 
         # Water mirrors the picture above it, darker, with rows that sway.
         water = mirrored(image, SHORE, (0.70, 0.66, 0.82) if not snowing else (0.66, 0.68, 0.80))
@@ -143,7 +116,7 @@ def draw(weather: Weather) -> Loop:
                 water[y], round(near * 2.4 * math.sin(TAU * (y / 9 - 2 * p))), axis=0
             )
         if weather.wet:
-            ripples(image, p, SHORE, drops[1])
+            ripples(image, p, SHORE, air.drops[1])
         else:
             for x, y, size, k in glints:
                 wave = math.sin(TAU * (p + k))
@@ -153,15 +126,12 @@ def draw(weather: Weather) -> Loop:
                     shade = glint[min(2, int((wave + 0.2) * 2.4))]
                     rect(image, centre - half, y, centre + half, y, shade)
         if weather is Weather.FOG:
-            fog(image, p, 84, 108, haze[weather], 0.6)
+            fog(image, p, 84, 108, HAZE[weather], 0.6)
 
         _headland(image, t, p, weather)
-        if falling:
-            falling.draw(image, p, drops, YY < 108)
+        air.fall(image, p, 108)
         _foreground(image, weather)
-        if falling:
-            near = Falling(weather, seed=8, amount=0.18)
-            near.draw(image, p, drops[1:] + drops[2:])
+        air.in_front(image, p)
         frames.append(image)
     return Loop(frames, 120)
 

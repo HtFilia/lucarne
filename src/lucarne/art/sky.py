@@ -22,7 +22,9 @@ from .canvas import (
     W,
     line,
     put,
+    ramp,
     rect,
+    rgb,
     triangle_wave,
 )
 
@@ -180,3 +182,76 @@ def lightning(image: Picture, x: float, top: int, bottom: int, colour: Colour, s
         if noise.random() < 0.3:
             line(image, nx, ny, nx + noise.uniform(4, 9), ny + noise.uniform(3, 7), colour)
         x, y = nx, ny
+
+
+HAZE = {
+    Weather.CLOUDS: rgb("#A58FA6"),
+    Weather.FOG: rgb("#B5A6B6"),
+    Weather.RAIN: rgb("#62607A"),
+    Weather.SNOW: rgb("#A9A3B8"),
+    Weather.STORM: rgb("#46465E"),
+}
+CLOUDS = {
+    Weather.CLOUDS: ramp("#6F5F7F", "#927C95", "#C9A9AE"),
+    Weather.RAIN: ramp("#3E3D55", "#4C4A64", "#63607A"),
+    Weather.STORM: ramp("#292A3F", "#34344B", "#4A495F"),
+    Weather.SNOW: ramp("#746F8A", "#8B859E", "#ABA4B8"),
+}
+DROPS = {
+    Weather.RAIN: ramp("#5E607E", "#7C80A0", "#A6ACC8"),
+    Weather.STORM: ramp("#4F5170", "#6C7092", "#989EBC"),
+    Weather.SNOW: ramp("#B9B2C8", "#DAD4E2", "#FBF6F4"),
+}
+
+
+class Air:
+    """One weather's layers for a landscape: behind, between and in front."""
+
+    def __init__(
+        self,
+        weather: Weather,
+        frames: int,
+        clouds: list[Colour] | None = None,
+        haze: Colour | None = None,
+    ) -> None:
+        self.weather = weather
+        self.shades = clouds or CLOUDS.get(weather)
+        self.haze = haze or HAZE.get(weather)
+        self.drops = DROPS.get(weather, [])
+        falls = weather.wet or weather is Weather.SNOW
+        self._far = Falling(weather) if falls else None
+        self._near = Falling(weather, seed=8, amount=0.18) if falls else None
+        start = frames * 5 // 8
+        self._flashes = (start, start + 1, start + 4) if weather is Weather.STORM else ()
+
+    def light(self, code: str) -> Colour:
+        """A colour of the scene, in this weather's light."""
+        return tone_colour(rgb(code), self.weather)
+
+    def behind(self, image: Picture, t: int, p: float, horizon: int, bolt: int) -> None:
+        """Clouds above the horizon, and now and then a flash at x = `bolt`."""
+        if self.weather is Weather.CLEAR or self.weather is Weather.FOG or not self.shades:
+            return
+        layout = "few" if self.weather is Weather.CLOUDS else "deck"
+        clouds(image, p, horizon > YY, self.shades, layout)
+        if t in self._flashes:
+            image[:horizon] = np.clip(image[:horizon].astype(int) + 46, 0, 255)
+            lightning(image, bolt, 24, horizon - 18, rgb("#F4EEFA"), 5)
+
+    def between(
+        self, image: Picture, p: float, top: int, bottom: int, usual: float, foggy: float
+    ) -> None:
+        """Mist between two planes; `foggy` is its density in real fog."""
+        density = foggy if self.weather is Weather.FOG else usual
+        if self.haze and self.weather is not Weather.CLEAR and density:
+            fog(image, p, top, bottom, self.haze, density)
+
+    def fall(self, image: Picture, p: float, bottom: int = H) -> None:
+        """Rain or snow, down to `bottom`."""
+        if self._far:
+            self._far.draw(image, p, self.drops, bottom > YY)
+
+    def in_front(self, image: Picture, p: float) -> None:
+        """The few drops that are closest."""
+        if self._near:
+            self._near.draw(image, p, [self.drops[1], self.drops[2], self.drops[2]])

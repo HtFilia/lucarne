@@ -33,3 +33,4 @@ class Scene:
     clock: ClockSpot
     lantern: tuple[int, int]  # top left of the 5x7 Claude Code lantern
     follows_weather: bool = True
+    own_weather: Weather = Weather.CLEAR  # when the real one is unknown
