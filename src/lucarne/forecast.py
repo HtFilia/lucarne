@@ -67,7 +67,7 @@ def current_weather(place: Place) -> Weather:
 class WeatherWatch(threading.Thread):
     """Tells `on_change` about the weather, now and every quarter of an hour."""
 
-    def __init__(self, settings: SettingsFile, on_change: Callable[[Weather], None]) -> None:
+    def __init__(self, settings: SettingsFile, on_change: Callable[[Weather | None], None]) -> None:
         super().__init__(name="weather", daemon=True)
         self._settings = settings
         self._on_change = on_change
@@ -83,7 +83,7 @@ class WeatherWatch(threading.Thread):
             pause = REFRESH_SECONDS
             place = self._settings.current.place
             if place is None:
-                self._on_change(Weather.CLEAR)
+                self._on_change(None)
             else:
                 try:
                     weather = current_weather(place)

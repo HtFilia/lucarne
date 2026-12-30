@@ -3,9 +3,11 @@
 import argparse
 import json
 import sys
+import time
 import urllib.error
 import urllib.request
 import webbrowser
+from http.client import HTTPException
 from typing import Any
 
 # Everything heavier is imported on use: the Claude Code hooks run this often.
@@ -34,8 +36,20 @@ def call(path: str, wish: dict[str, Any] | None = None, port: int = PORT) -> dic
             return json.load(answer)
     except urllib.error.HTTPError as error:
         sys.exit(json.load(error).get("error", str(error)))
-    except (urllib.error.URLError, TimeoutError) as error:
+    except (OSError, HTTPException) as error:
         raise NotRunning from error
+
+
+def stop() -> None:
+    """Ask the running app to stop, and wait until it has."""
+    call("/api/quit", {})
+    for _ in range(50):
+        time.sleep(0.2)
+        try:
+            call("/api/state")
+        except NotRunning:
+            return
+    sys.exit("Lucarne is still running")
 
 
 def describe(state: dict[str, Any]) -> str:
@@ -62,6 +76,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
     run = commands.add_parser("run", help="start the app")
     run.add_argument("--log-file", action="store_true", help="log to a file, for windowless runs")
+    commands.add_parser("stop", help="stop the app, until the next login")
     commands.add_parser("open", help="open the web page")
     commands.add_parser("status", help="what the MiniToo is doing")
     commands.add_parser("list", help="the scenes")
@@ -118,6 +133,8 @@ def main() -> None:
 
 def _ask(choice: argparse.Namespace) -> None:
     match choice.command:
+        case "stop":
+            stop()
         case "status":
             print(describe(call("/api/state")))
         case "list":

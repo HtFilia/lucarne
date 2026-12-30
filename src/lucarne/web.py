@@ -45,6 +45,7 @@ class Server(ThreadingHTTPServer):
         self.weather = weather
         self.preview = lru_cache(maxsize=64)(self._preview)
         self._drawing = threading.Lock()
+        self.quit = threading.Event()
 
     def _preview(self, key: str, weather: Weather) -> bytes:
         with self._drawing:
@@ -119,6 +120,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._answer(page, "text/html; charset=utf-8")
         if url.path == "/api/state":
             return self._json(self.server.state())
+        if url.path == "/screen.png":
+            return self._answer(as_animation(self.server.player.picture()), "image/png")
         if url.path == "/api/places":
             try:
                 return self._json(forecast.find_places(query.get("name", "")))
@@ -127,11 +130,15 @@ class Handler(BaseHTTPRequestHandler):
         if url.path.startswith("/preview/"):
             key = unquote(url.path.removeprefix("/preview/")).removesuffix(".png")
             if key in self.server.gallery:
+                own = self.server.gallery[key].own_weather
                 try:
-                    weather = Weather(query.get("weather", "clear"))
+                    weather = Weather(query.get("weather") or own)
                 except ValueError:
                     return self._refuse(HTTPStatus.BAD_REQUEST, "unknown weather")
-                return self._answer(self.server.preview(key, weather), "image/png", cache=True)
+                drawing = self.server.preview(key, weather)
+                # A new import may reuse the name of a deleted one.
+                kept = not self.server.gallery.is_imported(key)
+                return self._answer(drawing, "image/png", cache=kept)
         return self._refuse(HTTPStatus.NOT_FOUND, "nothing here")
 
     def do_POST(self) -> None:
@@ -142,6 +149,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._refuse(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "30 MB at most")
         body = self.rfile.read(length)
         url = urlsplit(self.path)
+        if url.path == "/api/quit":
+            self._json({})  # first: the program ends right after
+            self.server.quit.set()
+            return
         try:
             if url.path == "/api/import":
                 name = parse_qs(url.query).get("name", ["Picture"])[0]
@@ -173,6 +184,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.server.weather.refresh()
         elif path == "/api/remove":
             self.server.gallery.remove(wish["scene"])
+            if self.server.settings.current.scene == wish["scene"]:
+                player.show(self.server.gallery.scenes[0].key)
             self.server.preview.cache_clear()
         else:
             raise KeyError(path)

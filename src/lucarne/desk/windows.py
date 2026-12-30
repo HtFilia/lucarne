@@ -20,6 +20,7 @@ PBT_APMSUSPEND = 0x0004
 PBT_APMRESUMEAUTOMATIC = 0x0012
 WTS_SESSION_LOCK = 0x7
 WTS_SESSION_UNLOCK = 0x8
+ENDSESSION_LOGOFF = 0x80000000
 
 
 class WindowsDesk(threading.Thread):
@@ -32,13 +33,14 @@ class WindowsDesk(threading.Thread):
         self.window: int | None = None
         self.ready = threading.Event()
 
-    def handle(self, message: int, wparam: int) -> bool:
+    def handle(self, message: int, wparam: int, lparam: int) -> bool:
         """True if the message was one of ours."""
         if message == WM_WTSSESSION_CHANGE and wparam in (WTS_SESSION_LOCK, WTS_SESSION_UNLOCK):
             self._player.set_locked(wparam == WTS_SESSION_LOCK)
         elif message == WM_ENDSESSION and wparam:
-            # Windows doesn't say whether it restarts.
-            self._player.leave(goodbye_for(self._power_off(), reboot=False))
+            # Logging out is told apart from a shutdown, but a restart isn't.
+            stays = bool(lparam & ENDSESSION_LOGOFF)
+            self._player.leave(goodbye_for(self._power_off(), reboot=stays))
         elif message == WM_POWERBROADCAST and wparam == PBT_APMSUSPEND:
             self._player.leave(Goodbye.SCREEN_OFF, seconds=1.5)
         elif message == WM_POWERBROADCAST and wparam == PBT_APMRESUMEAUTOMATIC:
@@ -102,7 +104,7 @@ class WindowsDesk(threading.Thread):
             if message == WM_QUERYENDSESSION:
                 return 1
             try:
-                if self.handle(message, wparam):
+                if self.handle(message, wparam, lparam):
                     return 0
             except Exception:
                 log.exception("message 0x%04X", message)

@@ -40,12 +40,12 @@ def run(log_to_file: bool) -> None:
     threading.Thread(target=server.serve_forever, name="web", daemon=True).start()
     log.info("web page: http://%s:%d", HOST, PORT)
 
-    stop = threading.Event()
     for name in ("SIGINT", "SIGTERM", "SIGBREAK"):
         if hasattr(signal, name):
-            signal.signal(getattr(signal, name), lambda *_: stop.set())
-    while not stop.wait(1):  # short waits: Windows can't interrupt a long one
+            signal.signal(getattr(signal, name), lambda *_: server.quit.set())
+    while not server.quit.wait(1):  # short waits: Windows can't interrupt a long one
         pass
     # At shutdown the desk watcher has already said goodbye.
     if not player.is_gone:
         player.leave(Goodbye.SCREEN_OFF)
+    log.info("stopped")

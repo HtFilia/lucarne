@@ -1,1 +1,319 @@
-<!doctype html><title>Lucarne</title>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lucarne</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23884758' d='M1 2h14v12H1z'/%3E%3Cpath fill='%23F2B66D' d='M3 4h10v8H3z'/%3E%3Cpath fill='%23575883' d='M3 12V9l3-3 2 2 2-1 3 3v2z'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #EADBD3; --surface: #F0E5DE; --sunken: #E3D2C9; --border: #D8C5BB; --outline: #907771;
+  --text: #3D2B2E; --muted: #6A5756; --accent: #884758; --accent-hover: #723747;
+  --accent-soft: #E5CBD0; --on-accent: #FBF1F3; --ring: #575883; --pos: #406351; --warn: #7A541E;
+  --radius: 14px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 "Nunito Sans", system-ui, sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: 28px 24px 64px; display: grid; gap: 28px 32px;
+  grid-template-columns: minmax(320px, 380px) 1fr; align-items: start; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0; }
+h2 { font-size: 1.05rem; margin: 0 0 12px; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+aside { position: sticky; top: 20px; display: grid; gap: 20px; }
+.device { background: #C96F62; border-radius: 26px 26px 20px 20px; padding: 20px 20px 16px; box-shadow: inset 0 -10px 0 #A8574F; }
+.screen { background: #14111A; border-radius: 8px; padding: 8px; }
+.screen img { display: block; width: 100%; aspect-ratio: 160 / 128; image-rendering: pixelated; border-radius: 2px; }
+.keys { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; }
+.keys button { border: 0; background: #F3E2CA; color: #5C2F33; border-radius: 10px; padding: 8px 16px; font-weight: 700; }
+.keys button:hover { background: #FFF1DD; }
+.now { display: grid; gap: 2px; }
+.now p { margin: 0; color: var(--muted); }
+.now .ok { color: var(--pos); font-weight: 700; }
+.now .bad { color: var(--warn); font-weight: 700; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips button { border: 1px solid var(--outline); background: transparent; border-radius: 999px; padding: 5px 13px; }
+.chips button:hover { background: var(--surface); }
+.chips button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
+.card { background: var(--surface); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; }
+.card.shown { outline: 3px solid var(--accent); }
+.card .play { border: 0; padding: 0; background: #14111A; display: block; width: 100%; }
+.card img { display: block; width: 100%; height: auto; aspect-ratio: 160 / 128; image-rendering: pixelated; }
+.card .play:hover img { filter: brightness(1.08); }
+.card.hidden img { opacity: .45; }
+.words { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.words h3 { margin: 0; font-size: 1rem; }
+.words p { margin: 0; color: var(--muted); font-size: .9rem; flex: 1; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+label.check { display: inline-flex; align-items: center; gap: 8px; font-size: .9rem; cursor: pointer; }
+input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+.quiet { border: 0; background: none; color: var(--accent); padding: 2px 4px; text-decoration: underline; text-underline-offset: 3px; font-size: .9rem; }
+.settings { grid-column: 1 / -1; background: var(--surface); border-radius: var(--radius); padding: 22px 24px 26px; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 22px 36px; }
+.field { display: grid; gap: 6px; align-content: start; }
+.field > span, .field > label:first-child { font-weight: 700; }
+.field small { color: var(--muted); }
+.field input[type=number], .field input[type=time], .field input[type=search], select {
+  background: var(--bg); border: 1px solid var(--outline); border-radius: 8px; padding: 6px 10px; }
+.field input[type=number] { width: 84px; }
+.places { display: grid; gap: 4px; }
+.places button { text-align: left; border: 0; background: var(--sunken); border-radius: 8px; padding: 7px 10px; }
+.places button:hover { background: var(--accent-soft); }
+.drop { border: 2px dashed var(--outline); border-radius: var(--radius); display: grid; place-items: center; text-align: center; padding: 20px; min-height: 180px; cursor: pointer; }
+.drop:hover, .drop.over { background: var(--accent-soft); }
+.drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.drop:focus-within { outline: 3px solid var(--ring); outline-offset: 2px; }
+#notice { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--text); color: var(--surface); padding: 10px 18px; border-radius: 10px; }
+#notice:empty { display: none; }
+@media (max-width: 860px) { main { grid-template-columns: 1fr; padding: 20px 16px 48px; } aside { position: static; } }
+</style>
+</head>
+<body>
+<main>
+  <aside>
+    <h1>Lucarne</h1>
+    <div class="device">
+      <div class="screen"><img id="live" alt="What the MiniToo shows now"></div>
+      <div class="keys">
+        <button data-step="-1">Previous</button>
+        <button data-step="1">Next</button>
+      </div>
+    </div>
+    <div class="now" id="now" aria-live="polite"></div>
+    <section>
+      <h2>See it in another weather</h2>
+      <div class="chips" id="weathers"></div>
+    </section>
+  </aside>
+  <section>
+    <h2>Scenes</h2>
+    <div class="grid" id="scenes"></div>
+  </section>
+  <section class="settings">
+    <h2>Settings</h2>
+    <div class="fields">
+      <div class="field">
+        <label for="town">Town for the weather</label>
+        <div id="place"></div>
+        <input type="search" id="town" placeholder="Search a town" autocomplete="off">
+        <div class="places" id="places"></div>
+        <small>Only its rounded coordinates go to Open-Meteo.</small>
+      </div>
+      <div class="field">
+        <label for="brightness">Brightness <output id="percent"></output></label>
+        <input type="range" id="brightness" min="1" max="100">
+        <small>It runs on its battery: lower lasts longer.</small>
+      </div>
+      <div class="field">
+        <span>On the picture</span>
+        <label class="check"><input type="checkbox" data-setting="show_clock"> Time</label>
+        <label class="check"><input type="checkbox" data-setting="show_claude"> Claude Code lantern</label>
+        <small>Amber: working. Pink: waiting for you. Green: done.</small>
+      </div>
+      <div class="field">
+        <label for="lock">When the PC is locked</label>
+        <div>Screen off after <input type="number" id="lock" data-setting="lock_minutes" min="0" max="1440"> min</div>
+      </div>
+      <div class="field">
+        <label for="shutdown">When the PC shuts down</label>
+        <select id="shutdown">
+          <option value="true">Turn the MiniToo off</option>
+          <option value="false">Only turn its screen off</option>
+        </select>
+        <small>Once off, only its own button starts it again. On Fedora a restart only turns the screen off; Windows can't tell the two apart.</small>
+      </div>
+      <div class="field">
+        <span>Screen off at night</span>
+        <div>From <input type="time" id="from" aria-label="Screen off from"> until <input type="time" id="until" aria-label="Screen off until"></div>
+        <small>Leave both empty to keep it on.</small>
+      </div>
+      <div class="field">
+        <label for="rotate">Change scene by itself</label>
+        <div>Every <input type="number" id="rotate" data-setting="rotate_minutes" min="0" max="1440"> min</div>
+        <small>0 keeps the scene you chose. The joystick, up or down, always works.</small>
+      </div>
+    </div>
+  </section>
+</main>
+<div id="notice" role="status"></div>
+<script>
+const $ = (selector) => document.querySelector(selector);
+const WEATHERS = { "": "Now", clear: "Clear", clouds: "Clouds", fog: "Fog", rain: "Rain", snow: "Snow", storm: "Storm" };
+const CLAUDE = { working: "Claude Code is working", waiting: "Claude Code is waiting for you", done: "Claude Code is done" };
+let state, tried = "", drawn = "", live = "", timer;
+
+function say(text) {
+  $("#notice").textContent = text;
+  clearTimeout(timer);
+  timer = setTimeout(() => ($("#notice").textContent = ""), 5000);
+}
+
+async function ask(path, wish) {
+  try {
+    const answer = await fetch(path, wish === undefined ? {} : {
+      method: "POST",
+      body: wish instanceof Blob ? wish : JSON.stringify(wish),
+    });
+    const value = await answer.json();
+    if (!answer.ok) throw new Error(value.error);
+    return value;
+  } catch (error) {
+    say(error instanceof TypeError ? "Lucarne isn't running" : error.message);
+  }
+}
+
+async function act(path, wish) {
+  const fresh = await ask(path, wish);
+  if (fresh) show(fresh);
+}
+
+function element(tag, properties = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), properties);
+  node.append(...children);
+  return node;
+}
+
+function show(fresh) {
+  state = fresh;
+  const { status, settings, scenes } = state;
+  const current = scenes.find((scene) => scene.key === status.scene);
+
+  // Reload the live picture only when it changed.
+  const minute = settings.show_clock ? new Date().toTimeString().slice(0, 5) : "";
+  const wanted = [status.scene, status.weather, settings.show_claude && status.claude, minute, status.screen_on].join();
+  if (wanted !== live) {
+    live = wanted;
+    $("#live").src = "/screen.png?" + encodeURIComponent(wanted);
+  }
+
+  $("#now").replaceChildren(
+    element("p", { className: status.connected ? "ok" : "bad",
+      textContent: status.connected ? (status.screen_on ? "Connected" : "Connected, screen off")
+        : status.problem ? "Not connected: " + status.problem : "Connecting…" }),
+    element("p", { textContent: (current?.name ?? status.scene) + (current?.follows_weather ? ", " + WEATHERS[status.weather].toLowerCase() : "") }),
+    ...(CLAUDE[status.claude] ? [element("p", { textContent: CLAUDE[status.claude] })] : []),
+  );
+
+  $("#weathers").replaceChildren(...Object.entries(WEATHERS).map(([key, name]) => {
+    const chip = element("button", { textContent: name, onclick: () => { tried = key; act("/api/weather", { weather: key || null }); } });
+    chip.setAttribute("aria-pressed", String(key === tried));
+    return chip;
+  }));
+
+  // Rebuilding the cards would restart their animations.
+  const cards = JSON.stringify([scenes, tried]);
+  if (cards !== drawn) {
+    drawn = cards;
+    $("#scenes").replaceChildren(...scenes.map(card), importCard());
+  }
+  for (const node of document.querySelectorAll(".card")) node.classList.toggle("shown", node.dataset.key === status.scene);
+
+  for (const field of document.querySelectorAll("[data-setting]")) {
+    if (field === document.activeElement && field.type === "number") continue;
+    if (field.type === "checkbox") field.checked = settings[field.dataset.setting];
+    else field.value = settings[field.dataset.setting];
+  }
+  if ($("#brightness") !== document.activeElement) $("#brightness").value = settings.brightness;
+  $("#percent").textContent = $("#brightness").value + "%";
+  $("#shutdown").value = String(settings.power_off_at_shutdown);
+  if (![$("#from"), $("#until")].includes(document.activeElement)) {
+    $("#from").value = settings.off_from;
+    $("#until").value = settings.off_until;
+  }
+  $("#place").replaceChildren(...(settings.place
+    ? [settings.place.name + " ", element("button", { className: "quiet", textContent: "Remove", onclick: () => act("/api/settings", { place: null }) })]
+    : ["None yet: each scene has its own weather."]));
+}
+
+function card(scene) {
+  const weather = scene.follows_weather ? tried : "";
+  const image = element("img", { loading: "lazy", alt: "", width: 160, height: 128,
+    src: `/preview/${encodeURIComponent(scene.key)}.png?weather=${weather}` });
+  const play = element("button", { className: "play", onclick: () => act("/api/show", { scene: scene.key }) }, image);
+  play.setAttribute("aria-label", `Show ${scene.name}`);
+  const box = element("input", { type: "checkbox", checked: !scene.hidden, onchange: () => {
+    const hidden = state.settings.hidden.filter((key) => key !== scene.key);
+    act("/api/settings", { hidden: box.checked ? hidden : [...hidden, scene.key] });
+  } });
+  const node = element("article", { className: "card" + (scene.hidden ? " hidden" : "") }, play,
+    element("div", { className: "words" },
+      element("h3", { textContent: scene.name }),
+      element("p", { textContent: scene.about }),
+      element("div", { className: "row" },
+        element("label", { className: "check" }, box, "On the joystick"),
+        ...(scene.imported ? [element("button", { className: "quiet", textContent: "Delete", onclick: () => {
+          if (confirm(`Delete “${scene.name}”?`)) act("/api/remove", { scene: scene.key });
+        } })] : []))));
+  node.dataset.key = scene.key;
+  return node;
+}
+
+function importCard() {
+  const input = element("input", { type: "file", accept: "image/*", onchange: () => add(input.files[0]) });
+  const zone = element("label", { className: "drop" }, input,
+    element("div", {}, element("strong", { textContent: "Add a picture" }),
+      element("div", { textContent: "GIF, PNG, WebP or JPEG. Drop it here, or click." })));
+  zone.ondragover = (event) => { event.preventDefault(); zone.classList.add("over"); };
+  zone.ondragleave = () => zone.classList.remove("over");
+  zone.ondrop = (event) => { event.preventDefault(); zone.classList.remove("over"); add(event.dataTransfer.files[0]); };
+  return zone;
+}
+
+function add(file) {
+  if (!file) return;
+  say("Reading " + file.name);
+  act("/api/import?name=" + encodeURIComponent(file.name.replace(/\.[^.]+$/, "")), file);
+}
+
+for (const button of document.querySelectorAll("[data-step]")) {
+  button.onclick = () => act("/api/step", { count: Number(button.dataset.step) });
+}
+for (const field of document.querySelectorAll("[data-setting]")) {
+  field.onchange = () => act("/api/settings", {
+    [field.dataset.setting]: field.type === "checkbox" ? field.checked : Math.round(Number(field.value)),
+  });
+}
+$("#brightness").oninput = () => ($("#percent").textContent = $("#brightness").value + "%");
+$("#brightness").onchange = () => act("/api/settings", { brightness: Number($("#brightness").value) });
+$("#shutdown").onchange = () => act("/api/settings", { power_off_at_shutdown: $("#shutdown").value === "true" });
+for (const field of [$("#from"), $("#until")]) {
+  field.onchange = () => {
+    // One time alone means nothing yet: wait for the other.
+    if (Boolean($("#from").value) === Boolean($("#until").value)) {
+      act("/api/settings", { off_from: $("#from").value, off_until: $("#until").value });
+    }
+  };
+}
+let typing;
+$("#town").oninput = () => {
+  clearTimeout(typing);
+  const name = $("#town").value.trim();
+  if (name.length < 2) return $("#places").replaceChildren();
+  typing = setTimeout(async () => {
+    const places = await ask("/api/places?name=" + encodeURIComponent(name));
+    if (!places) return;
+    $("#places").replaceChildren(...(places.length ? places.map((place) => element("button", {
+      textContent: `${place.name}, ${place.region}`,
+      onclick: () => {
+        act("/api/settings", { place: { name: place.name, latitude: place.latitude, longitude: place.longitude } });
+        $("#town").value = "";
+        $("#places").replaceChildren();
+      },
+    })) : ["No town with that name"]));
+  }, 350);
+};
+
+async function refresh() {
+  if (document.hidden) return;
+  const fresh = await ask("/api/state");
+  if (fresh) show(fresh);
+}
+refresh();
+setInterval(refresh, 3000);
+document.addEventListener("visibilitychange", refresh);
+</script>
+</body>
+</html>

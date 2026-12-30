@@ -1,0 +1,33 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      # The runner has no Bluetooth, so uv's own Python is fine on Linux too.
+      UV_PYTHON: "3.14"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - uses: extractions/setup-just@v4
+      - name: Dependencies
+        run: uv sync --locked
+      - name: Lint, format and types
+        run: just check
+      - name: Every scene, a pretend MiniToo and the real app
+        run: just smoke

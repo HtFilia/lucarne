@@ -43,7 +43,7 @@ class Settings:
     brightness: int = 80
     show_clock: bool = True
     show_claude: bool = True
-    place: Place | None = None  # None: the weather stays clear
+    place: Place | None = None  # None: the weather is unknown
     rotate_minutes: int = 0  # 0: stay on the same scene
     lock_minutes: int = 7  # how long the screen stays on once the PC is locked
     off_from: str = ""  # "23:30": screen off from then…

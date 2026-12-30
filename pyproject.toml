@@ -31,7 +31,7 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 "src/lucarne/art/*" = ["B023"]
 
 [tool.pyrefly]
-project-includes = ["src"]
+project-includes = ["src", "scripts"]
 project-excludes = ["src/lucarne/desk/windows.py"]
 
 [dependency-groups]

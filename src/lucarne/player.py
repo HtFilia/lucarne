@@ -14,7 +14,9 @@ from datetime import datetime
 from enum import Enum
 
 from . import protocol
+from .art.canvas import canvas
 from .art.overlay import Claude, compose
+from .art.scene import Loop
 from .art.sky import Weather
 from .find import find_minitoo
 from .gallery import Gallery
@@ -94,7 +96,7 @@ class Player(threading.Thread):
         self._find = find
         self._lock = threading.Lock()
         self._wake = threading.Event()
-        self._weather = Weather.CLEAR
+        self._weather: Weather | None = None
         self._tried_weather: Weather | None = None
         self._claude: dict[str, tuple[Claude, float]] = {}
         self._locked_at: float | None = None
@@ -128,7 +130,8 @@ class Player(threading.Thread):
         self.show(keys[place % len(keys)])
         return keys[place % len(keys)]
 
-    def set_weather(self, weather: Weather) -> None:
+    def set_weather(self, weather: Weather | None) -> None:
+        """None: unknown, so that every scene has its own weather."""
         self._weather = weather
 
     def try_weather(self, weather: Weather | None) -> None:
@@ -168,16 +171,18 @@ class Player(threading.Thread):
             connected=self._connected,
             problem=self._problem,
             scene=self._settings.current.scene,
-            weather=self._effective_weather,
+            weather=self._weather_in(self._settings.current.scene),
             claude=self._effective_claude(),
             screen_on=self._screen_on,
         )
 
     # --- What to show -----------------------------------------------------
 
-    @property
-    def _effective_weather(self) -> Weather:
-        return self._tried_weather or self._weather
+    def _weather_in(self, key: str) -> Weather:
+        """The weather that scene is drawn in, now."""
+        if key not in self._gallery or not self._gallery[key].follows_weather:
+            return Weather.CLEAR
+        return self._tried_weather or self._weather or self._gallery[key].own_weather
 
     def _effective_claude(self) -> Claude:
         """The most urgent state among the sessions that gave news recently."""
@@ -201,25 +206,30 @@ class Player(threading.Thread):
         scene = settings.scene
         if scene not in self._gallery:
             scene = self._gallery.scenes[0].key
-        follows = self._gallery[scene].follows_weather
         return Shown(
             scene=scene,
-            weather=self._effective_weather if follows else Weather.CLEAR,
+            weather=self._weather_in(scene),
             clock=f"{now:%H:%M}" if settings.show_clock else "",
             claude=self._effective_claude() if settings.show_claude else Claude.IDLE,
         )
 
-    def _payload(self, wanted: Shown, now: datetime) -> bytes:
+    def _compose(self, wanted: Shown, now: datetime) -> Loop:
         loop = self._gallery.loop(wanted.scene, wanted.weather)
         scene = self._gallery[wanted.scene]
-        composed = compose(scene, loop, now if wanted.clock else None, wanted.claude)
-        return protocol.encode_picture(composed.frames, composed.ms)
+        return compose(scene, loop, now if wanted.clock else None, wanted.claude)
+
+    def picture(self) -> Loop:
+        """What the screen shows now, for the web page: black when it's off."""
+        now = datetime.now()
+        wanted = self._wanted(now)
+        return self._compose(wanted, now) if wanted else Loop([canvas((0, 0, 0))], 1000)
 
     def _draw_ahead(self) -> None:
         """While idle, draw one scene the joystick may reach next."""
-        settings, weather = self._settings.current, self._effective_weather
+        hidden = self._settings.current.hidden
         for scene in self._gallery.scenes:
-            if scene.key not in settings.hidden and not self._gallery.is_drawn(scene.key, weather):
+            weather = self._weather_in(scene.key)
+            if scene.key not in hidden and not self._gallery.is_drawn(scene.key, weather):
                 self._gallery.loop(scene.key, weather)
                 return
 
@@ -290,7 +300,8 @@ class Player(threading.Thread):
                     dark, shown = True, None
             elif wanted != shown:
                 started = time.monotonic()
-                payload = self._payload(wanted, now)
+                loop = self._compose(wanted, now)
+                payload = protocol.encode_picture(loop.frames, loop.ms)
                 if not link.show(payload, lambda: self._goodbye is None):
                     return
                 log.info(

@@ -1,5 +1,5 @@
 # uv's own Python for Linux has no Bluetooth sockets: use Fedora's there.
-export UV_PYTHON := if os() == "linux" { "/usr/bin/python3" } else { "3.14" }
+export UV_PYTHON := env("UV_PYTHON", if os() == "linux" { "/usr/bin/python3" } else { "3.14" })
 
 set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 
@@ -13,6 +13,7 @@ run *ARGS:
 
 # Install the `lucarne` command and start it at every login
 install:
+    -uv run lucarne stop
     uv tool install --reinstall --editable .
     lucarne autostart on
 
@@ -21,7 +22,11 @@ check:
     uv run ruff check
     uv run ruff format --check
     uv run pyrefly check --python-platform linux
-    uv run pyrefly check --python-platform win32 src/lucarne/desk/windows.py src/lucarne/find.py src/lucarne/autostart.py
+    uv run pyrefly check --python-platform win32 src/lucarne/desk/windows.py src/lucarne/find.py src/lucarne/autostart.py scripts/smoke.py
+
+# Draw every scene and play the app against a pretend MiniToo
+smoke:
+    uv run python scripts/smoke.py
 
 # Apply lint fixes and formatting
 fix:
