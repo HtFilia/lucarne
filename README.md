@@ -66,8 +66,13 @@ done. To drive it, add hooks to Claude Code's `settings.json`:
 {
   "hooks": {
     "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "lucarne claude working" }] }],
-    "Notification": [{ "hooks": [{ "type": "command", "command": "lucarne claude waiting" }] }],
+    "PostToolUse": [{ "hooks": [{ "type": "command", "command": "lucarne claude working", "async": true }] }],
+    "Notification": [{
+      "matcher": "permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input",
+      "hooks": [{ "type": "command", "command": "lucarne claude waiting" }]
+    }],
     "Stop": [{ "hooks": [{ "type": "command", "command": "lucarne claude done" }] }],
+    "Interrupt": [{ "hooks": [{ "type": "command", "command": "lucarne claude idle" }] }],
     "SessionEnd": [{ "hooks": [{ "type": "command", "command": "lucarne claude idle" }] }]
   }
 }
