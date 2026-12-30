@@ -197,17 +197,15 @@ function show(fresh) {
     ...(CLAUDE[status.claude] ? [element("p", { textContent: CLAUDE[status.claude] })] : []),
   );
 
-  $("#weathers").replaceChildren(...Object.entries(WEATHERS).map(([key, name]) => {
-    const chip = element("button", { textContent: name, onclick: () => { tried = key; act("/api/weather", { weather: key || null }); } });
-    chip.setAttribute("aria-pressed", String(key === tried));
-    return chip;
-  }));
+  for (const chip of $("#weathers").children) chip.setAttribute("aria-pressed", String(chip.value === tried));
 
   // Rebuilding the cards would restart their animations.
   const cards = JSON.stringify([scenes, tried]);
   if (cards !== drawn) {
     drawn = cards;
+    queue = [];
     $("#scenes").replaceChildren(...scenes.map(card), importCard());
+    loadPreviews();
   }
   for (const node of document.querySelectorAll(".card")) node.classList.toggle("shown", node.dataset.key === status.scene);
 
@@ -223,15 +221,30 @@ function show(fresh) {
     $("#from").value = settings.off_from;
     $("#until").value = settings.off_until;
   }
-  $("#place").replaceChildren(...(settings.place
+  // Replacing a button under the pointer would lose the click.
+  const town = settings.place?.name ?? "";
+  if ($("#place").dataset.town !== town) $("#place").replaceChildren(...(settings.place
     ? [settings.place.name + " ", element("button", { className: "quiet", textContent: "Remove", onclick: () => act("/api/settings", { place: null }) })]
     : ["None yet: each scene has its own weather."]));
+  $("#place").dataset.town = town;
+}
+
+// A browser opens six connections at most. Previews take a while to draw the
+// first time: two at a time leave room for the buttons.
+let queue = [], loading = 0;
+function loadPreviews() {
+  while (loading < 2 && queue.length) {
+    const [image, source] = queue.shift();
+    loading += 1;
+    image.onload = image.onerror = () => { loading -= 1; loadPreviews(); };
+    image.src = source;
+  }
 }
 
 function card(scene) {
   const weather = scene.follows_weather ? tried : "";
-  const image = element("img", { loading: "lazy", alt: "", width: 160, height: 128,
-    src: `/preview/${encodeURIComponent(scene.key)}.png?weather=${weather}` });
+  const image = element("img", { alt: "", width: 160, height: 128 });
+  queue.push([image, `/preview/${encodeURIComponent(scene.key)}.png?weather=${weather}`]);
   const play = element("button", { className: "play", onclick: () => act("/api/show", { scene: scene.key }) }, image);
   play.setAttribute("aria-label", `Show ${scene.name}`);
   const box = element("input", { type: "checkbox", checked: !scene.hidden, onchange: () => {
@@ -268,6 +281,9 @@ function add(file) {
   act("/api/import?name=" + encodeURIComponent(file.name.replace(/\.[^.]+$/, "")), file);
 }
 
+$("#weathers").append(...Object.entries(WEATHERS).map(([key, name]) => element("button", {
+  value: key, textContent: name, onclick: () => { tried = key; act("/api/weather", { weather: key || null }); },
+})));
 for (const button of document.querySelectorAll("[data-step]")) {
   button.onclick = () => act("/api/step", { count: Number(button.dataset.step) });
 }
