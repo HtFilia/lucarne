@@ -33,3 +33,17 @@ jobs:
         run: just check
       - name: Every scene, a pretend MiniToo and the real app
         run: just smoke
+      - name: Install twice, as for an update, then remove
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          just install
+          just install
+          $lucarne = "$(uv tool dir --bin)/lucarne.exe"
+          for ($try = 0; $try -lt 20; $try++) {
+            & $lucarne status
+            if ($LASTEXITCODE -eq 0) { break }
+            Start-Sleep 1
+          }
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          & $lucarne autostart off

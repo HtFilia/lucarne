@@ -12,10 +12,19 @@ run *ARGS:
     uv run lucarne run {{ARGS}}
 
 # Install the `lucarne` command and start it at every login
+[unix]
 install:
     -uv run lucarne stop
     uv tool install --reinstall --editable .
-    lucarne autostart on
+    "$(uv tool dir --bin)/lucarne" autostart on
+
+# Install the `lucarne` command and start it at every login
+[windows]
+install:
+    -uv run lucarne stop
+    uv tool install --reinstall --editable .
+    uv tool update-shell
+    & "$(uv tool dir --bin)/lucarne.exe" autostart on
 
 # Lint, format check and type check, for both systems
 check:

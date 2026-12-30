@@ -21,7 +21,7 @@ Git.
    git clone https://github.com/HtFilia/lucarne
    cd lucarne
    just install
-   lucarne open
+   lucarne open     # on Windows, in a new terminal the first time
    ```
 
 `just install` adds the `lucarne` command, starts it, and starts it again at
