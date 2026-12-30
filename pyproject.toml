@@ -1,0 +1,37 @@
+[project]
+name = "lucarne"
+version = "0.1.0"
+description = "Animated pixel-art scenes on a Divoom MiniToo, over Bluetooth, without the Divoom app"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Lucas Lebihan" }]
+requires-python = ">=3.14"
+dependencies = [
+    "jeepney>=0.9.0 ; sys_platform == 'linux'",
+    "numpy>=2.6.0",
+    "pillow>=13.0.0",
+]
+
+[project.scripts]
+lucarne = "lucarne.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.pyrefly]
+project-includes = ["src"]
+project-excludes = ["src/lucarne/desk/windows.py"]
+
+[dependency-groups]
+dev = [
+    "pyrefly>=1.5.3",
+    "ruff>=0.17.8",
+]
