@@ -36,6 +36,7 @@ project-excludes = ["src/lucarne/desk/windows.py"]
 
 [dependency-groups]
 dev = [
+    "jeepney>=0.9.0",
     "pyrefly>=1.5.3",
     "ruff>=0.17.8",
 ]

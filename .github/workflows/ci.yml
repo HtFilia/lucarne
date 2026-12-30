@@ -19,6 +19,8 @@ jobs:
     env:
       # The runner has no Bluetooth, so uv's own Python is fine on Linux too.
       UV_PYTHON: "3.14"
+      # Test the Python that `just install` downloads, not the runner's own.
+      UV_PYTHON_PREFERENCE: only-managed
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
