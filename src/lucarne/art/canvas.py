@@ -33,6 +33,12 @@ def ramp(*codes: str) -> list[Colour]:
     return [rgb(code) for code in codes]
 
 
+def mixed(first: Colour, second: Colour, share: float) -> Colour:
+    """`share` of the second colour in the first."""
+    red, green, blue = (round(a + (b - a) * share) for a, b in zip(first, second, strict=True))
+    return red, green, blue
+
+
 def canvas(colour: Colour) -> Picture:
     image = np.zeros((H, W, 3), np.uint8)
     image[:] = colour

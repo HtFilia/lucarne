@@ -20,43 +20,9 @@ from .canvas import (
     rgb,
     triangle_wave,
 )
+from .iso import Iso
 from .scene import ClockSpot, Loop, Scene
 from .sky import Weather, tone_colour
-
-
-class Iso:
-    """2:1 isometric drawing: x goes right-down, y goes left-down, z goes up."""
-
-    def __init__(self, image, ox, oy):
-        self.image, self.ox, self.oy = image, ox, oy
-
-    def point(self, x, y, z=0):
-        return self.ox + int(x) - int(y), self.oy + (int(x) + int(y)) // 2 - int(z)
-
-    def dot(self, x, y, z, colour):
-        put(self.image, *self.point(x, y, z), colour)
-
-    def flat(self, x0, y0, w, d, z, colour):
-        for x in range(x0, x0 + w):
-            for y in range(y0, y0 + d):
-                self.dot(x, y, z, colour(x, y) if callable(colour) else colour)
-
-    def side_x(self, x, y0, d, z0, h, colour):
-        """Face looking right (constant x)."""
-        for y in range(y0, y0 + d):
-            for z in range(z0, z0 + h):
-                self.dot(x, y, z, colour(y - y0, z - z0) if callable(colour) else colour)
-
-    def side_y(self, y, x0, w, z0, h, colour):
-        """Face looking left (constant y)."""
-        for x in range(x0, x0 + w):
-            for z in range(z0, z0 + h):
-                self.dot(x, y, z, colour(x - x0, z - z0) if callable(colour) else colour)
-
-    def box(self, x, y, z, w, d, h, top, left, right):
-        self.side_y(y + d - 1, x, w, z, h, left)
-        self.side_x(x + w - 1, y, d, z, h, right)
-        self.flat(x, y, w, d, z + h - 1, top)
 
 
 def draw(weather: Weather) -> Loop:
